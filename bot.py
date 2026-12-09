@@ -3,6 +3,7 @@ import logging
 import os
 import subprocess
 import sys
+import time
 from datetime import timedelta
 
 import aiohttp
@@ -39,6 +40,7 @@ RESTRICTED_ROLE_ID = 864505176291016734
 RESTRICTED_ROLE_OWNER_ID = 436860598135816193
 PRESENCE_TEXTS = ("Made by 505na", "Powered by Kotera")
 PRESENCE_ROTATION_SECONDS = 60
+BOT_STARTED_AT = time.monotonic()
 
 if not TOKEN:
     raise RuntimeError("Brak DISCORD_TOKEN w pliku .env")
@@ -757,6 +759,7 @@ async def on_message(message: discord.Message) -> None:
                     "`!reload` — uruchamia bota ponownie.",
                     "`!stop` — zatrzymuje bota.",
                     "`!update` — aktualizuje bota i uruchamia go ponownie.",
+                    "`!uptime` — wyświetla czas działania bota.",
                 )
             )
 
@@ -766,6 +769,29 @@ async def on_message(message: discord.Message) -> None:
             color=discord.Color.blurple(),
         )
         await message.channel.send(embed=embed)
+        return
+
+    if message.content.strip().casefold() == "!uptime":
+        if message.author.id != AUTHORIZED_USER_ID:
+            await message.channel.send(
+                f"{message.author.mention}, nie masz uprawnień do używania tej komendy."
+            )
+            return
+
+        elapsed_seconds = int(time.monotonic() - BOT_STARTED_AT)
+        days, remainder = divmod(elapsed_seconds, 24 * 60 * 60)
+        hours, remainder = divmod(remainder, 60 * 60)
+        minutes, seconds = divmod(remainder, 60)
+        duration = []
+        if days:
+            duration.append(f"{days} {'dzień' if days == 1 else 'dni'}")
+        if hours:
+            duration.append(f"{hours} godz.")
+        if minutes:
+            duration.append(f"{minutes} min")
+        if seconds or not duration:
+            duration.append(f"{seconds} sek.")
+        await message.channel.send(f"Bot działa od: {', '.join(duration)}.")
         return
 
     if await channel_backup.handle_command(
