@@ -12,6 +12,7 @@ import mariadb
 from dotenv import load_dotenv
 
 import channel_backup
+import music
 import tickets
 from database import (
     get_moderation_warnings,
@@ -762,6 +763,7 @@ async def on_message(message: discord.Message) -> None:
                     "`!uptime` — wyświetla czas działania bota.",
                 )
             )
+            commands.extend(music.HELP_COMMANDS)
 
         embed = discord.Embed(
             title="Dostępne komendy",
@@ -829,6 +831,9 @@ async def on_message(message: discord.Message) -> None:
         await message.channel.send(
             f"{message.author.mention}, nie masz uprawnień do używania tego bota."
         )
+        return
+
+    if await music.handle_music_command(message, AUTHORIZED_USER_ID):
         return
 
     if message.content.strip() == "!test":
@@ -2367,6 +2372,7 @@ async def run_bot() -> None:
                 presence_rotation_task.cancel()
                 presence_rotation_task = None
             try:
+                await music.cleanup()
                 await client.close()
             except Exception:
                 logging.debug("Błąd podczas zamykania klienta.", exc_info=True)
