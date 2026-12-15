@@ -97,6 +97,13 @@ def check_voice_dependencies() -> None:
             f'"{sys.executable}" -m pip install -r requirements.txt'
         ) from error
 
+    ffmpeg_executable = music.resolve_ffmpeg_executable()
+    if ffmpeg_executable is None:
+        raise RuntimeError(
+            "Brakuje FFmpeg. Zainstaluj zależności poleceniem "
+            f'"{sys.executable}" -m pip install -r requirements.txt'
+        )
+
 
 def update_bot() -> subprocess.CompletedProcess[str]:
     return subprocess.run(
