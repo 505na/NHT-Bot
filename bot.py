@@ -80,6 +80,24 @@ def reload_bot() -> None:
     os.execv(sys.executable, [sys.executable, *sys.argv])
 
 
+def check_voice_dependencies() -> None:
+    try:
+        import nacl.secret  # noqa: F401
+    except ImportError as error:
+        raise RuntimeError(
+            "Brakuje PyNaCl. Zainstaluj zależności poleceniem "
+            f'"{sys.executable}" -m pip install -r requirements.txt'
+        ) from error
+
+    try:
+        import davey  # noqa: F401
+    except ImportError as error:
+        raise RuntimeError(
+            "Brakuje davey. Zainstaluj zależności poleceniem "
+            f'"{sys.executable}" -m pip install -r requirements.txt'
+        ) from error
+
+
 def update_bot() -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", "-C", BOT_DIRECTORY, "pull", "--ff-only"],
@@ -2318,6 +2336,7 @@ async def discord_available() -> bool:
 async def run_bot() -> None:
     global client, presence_rotation_task
 
+    check_voice_dependencies()
     retry_delay = 10
 
     while True:
