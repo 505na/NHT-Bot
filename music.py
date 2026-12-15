@@ -213,11 +213,11 @@ def build_queue_embed(player: MusicPlayer) -> discord.Embed:
 
 async def connect_to_voice_channel(
     guild: discord.Guild,
-    channel: discord.VoiceChannel,
+    channel: discord.VoiceChannel | discord.StageChannel,
 ) -> discord.VoiceClient:
     voice_client = guild.voice_client
     if voice_client is None or not voice_client.is_connected():
-        return await channel.connect()
+        return await channel.connect(timeout=30.0, reconnect=True)
     if voice_client.channel != channel:
         await voice_client.move_to(channel)
     return voice_client
@@ -529,9 +529,16 @@ async def handle_music_command(
     if command in {"!join", "!play"}:
         voice_state = message.author.voice
         if voice_state is None or not isinstance(
-            voice_state.channel, discord.VoiceChannel
+            voice_state.channel, (discord.VoiceChannel, discord.StageChannel)
         ):
             await message.channel.send("Najpierw dołącz do kanału głosowego.")
+            return True
+
+        bot_permissions = guild.me.guild_permissions
+        if not bot_permissions.connect:
+            await message.channel.send(
+                "Bot nie ma uprawnienia `Połącz` na tym serwerze."
+            )
             return True
 
         track = None
@@ -560,7 +567,13 @@ async def handle_music_command(
                 guild,
                 voice_state.channel,
             )
-        except (discord.Forbidden, discord.HTTPException, discord.ClientException):
+        except (
+            discord.Forbidden,
+            discord.HTTPException,
+            discord.ClientException,
+            asyncio.TimeoutError,
+            OSError,
+        ):
             logging.exception(
                 "Nie udało się połączyć z kanałem głosowym na serwerze %s.",
                 guild.id,
