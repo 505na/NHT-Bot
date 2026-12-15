@@ -1,6 +1,8 @@
 import asyncio
 import concurrent.futures
 import logging
+import os
+import shutil
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -8,6 +10,11 @@ from urllib.parse import urlsplit
 
 import discord
 import yt_dlp
+
+try:
+    import imageio_ffmpeg
+except ImportError:
+    imageio_ffmpeg = None
 
 HELP_COMMANDS = (
     "`!join` — dołącza do Twojego kanału głosowego.",
@@ -18,6 +25,28 @@ HELP_COMMANDS = (
 )
 PROGRESS_REFRESH_SECONDS = 15
 QUEUE_DISPLAY_LIMIT = 20
+
+
+def resolve_ffmpeg_executable() -> str | None:
+    configured_executable = os.getenv("FFMPEG_BINARY")
+    if configured_executable:
+        configured_executable = shutil.which(configured_executable) or configured_executable
+        if os.path.isfile(configured_executable):
+            return configured_executable
+
+    system_executable = shutil.which("ffmpeg")
+    if system_executable:
+        return system_executable
+
+    if imageio_ffmpeg is not None:
+        try:
+            bundled_executable = imageio_ffmpeg.get_ffmpeg_exe()
+            if os.path.isfile(bundled_executable):
+                return bundled_executable
+        except (OSError, RuntimeError):
+            logging.exception("Nie udało się znaleźć wbudowanego FFmpeg.")
+
+    return None
 
 
 @dataclass
@@ -298,8 +327,12 @@ async def _start_next_track_locked(player: MusicPlayer) -> None:
             break
 
         try:
+            ffmpeg_executable = resolve_ffmpeg_executable()
+            if ffmpeg_executable is None:
+                raise OSError("Nie znaleziono programu FFmpeg.")
             source = discord.FFmpegPCMAudio(
                 stream_url,
+                executable=ffmpeg_executable,
                 before_options="-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5",
                 options="-vn",
             )
