@@ -1,8 +1,11 @@
 import asyncio
 import concurrent.futures
+import io
 import logging
+import math
 import os
 import shutil
+import struct
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -19,6 +22,7 @@ except ImportError:
 HELP_COMMANDS = (
     "`!join` — dołącza do Twojego kanału głosowego.",
     "`!play <link YouTube>` — dodaje utwór do kolejki.",
+    "`!testtone` — odtwarza lokalny testowy sygnał 440 Hz.",
     "`!pause` / `!resume` — wstrzymuje lub wznawia odtwarzanie.",
     "`!musicstop` — zatrzymuje odtwarzanie.",
     "`!leave` — rozłącza bota z kanałem głosowym.",
@@ -47,6 +51,18 @@ def resolve_ffmpeg_executable() -> str | None:
             logging.exception("Nie udało się znaleźć wbudowanego FFmpeg.")
 
     return None
+
+
+def create_test_tone_stream(duration_seconds: int = 10) -> io.BytesIO:
+    sample_rate = 48000
+    frame_count = sample_rate * duration_seconds
+    pcm = bytearray(frame_count * 4)
+
+    for frame in range(frame_count):
+        sample = round(8000 * math.sin(2 * math.pi * 440 * frame / sample_rate))
+        struct.pack_into("<hh", pcm, frame * 4, sample, sample)
+
+    return io.BytesIO(pcm)
 
 
 @dataclass
@@ -549,6 +565,7 @@ async def handle_music_command(
     if command not in {
         "!join",
         "!play",
+        "!testtone",
         "!pause",
         "!resume",
         "!musicstop",
@@ -569,7 +586,7 @@ async def handle_music_command(
     guild = message.guild
     voice_client = guild.voice_client
 
-    if command in {"!join", "!play"}:
+    if command in {"!join", "!play", "!testtone"}:
         voice_state = message.author.voice
         if voice_state is None or not isinstance(
             voice_state.channel, (discord.VoiceChannel, discord.StageChannel)
@@ -632,6 +649,25 @@ async def handle_music_command(
                 player.voice_client = voice_client
             await message.channel.send(
                 f"Dołączono do kanału głosowego **{voice_state.channel.name}**."
+            )
+            return True
+
+        if command == "!testtone":
+            player = players.get(guild.id)
+            if player is not None:
+                if player.current is not None or voice_client.is_playing():
+                    await stop_playback(player)
+                player.voice_client = voice_client
+            try:
+                voice_client.play(discord.PCMAudio(create_test_tone_stream()))
+            except (discord.DiscordException, OSError):
+                logging.exception("Nie udało się odtworzyć testowego tonu.")
+                await message.channel.send(
+                    "Nie udało się uruchomić testowego tonu głosowego."
+                )
+                return True
+            await message.channel.send(
+                "Odtwarzam 10-sekundowy lokalny testowy sygnał 440 Hz."
             )
             return True
 
