@@ -1,4 +1,5 @@
 import asyncio
+import ctypes.util
 import logging
 import os
 import subprocess
@@ -96,6 +97,23 @@ def check_voice_dependencies() -> None:
             "Brakuje davey. Zainstaluj zależności poleceniem "
             f'"{sys.executable}" -m pip install -r requirements.txt'
         ) from error
+
+    import discord.opus
+
+    if sys.platform != "win32" and not discord.opus.is_loaded():
+        opus_library = ctypes.util.find_library("opus")
+        if opus_library is None:
+            raise RuntimeError(
+                "Nie znaleziono biblioteki libopus. Zainstaluj ją np. poleceniem "
+                '"sudo apt install -y libopus0"'
+            )
+        try:
+            discord.opus.load_opus(opus_library)
+            discord.opus.Encoder()
+        except Exception as error:
+            raise RuntimeError(
+                f"Nie udało się załadować biblioteki Opus ({opus_library})."
+            ) from error
 
     ffmpeg_executable = music.resolve_ffmpeg_executable()
     if ffmpeg_executable is None:

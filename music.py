@@ -245,11 +245,21 @@ async def connect_to_voice_channel(
     channel: discord.VoiceChannel | discord.StageChannel,
 ) -> discord.VoiceClient:
     voice_client = guild.voice_client
-    if voice_client is None or not voice_client.is_connected():
-        return await channel.connect(timeout=30.0, reconnect=True)
-    if voice_client.channel != channel:
-        await voice_client.move_to(channel)
-    return voice_client
+    if voice_client is not None and voice_client.is_connected():
+        if voice_client.channel != channel:
+            await voice_client.move_to(channel)
+        return voice_client
+
+    if voice_client is not None:
+        try:
+            await voice_client.disconnect(force=True)
+        except (discord.DiscordException, OSError):
+            logging.warning(
+                "Nie udało się rozłączyć starego, nieaktywnego klienta głosowego.",
+                exc_info=True,
+            )
+
+    return await channel.connect(timeout=30.0, reconnect=True)
 
 
 async def update_panel(player: MusicPlayer, *, remove_controls: bool = False) -> None:
