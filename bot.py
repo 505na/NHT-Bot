@@ -1,5 +1,4 @@
 import asyncio
-import ctypes.util
 import logging
 import os
 import subprocess
@@ -13,7 +12,6 @@ import mariadb
 from dotenv import load_dotenv
 
 import channel_backup
-import music
 import tickets
 from database import (
     get_moderation_warnings,
@@ -79,48 +77,6 @@ MODERATION_COMMAND_ALIASES = {
 
 def reload_bot() -> None:
     os.execv(sys.executable, [sys.executable, *sys.argv])
-
-
-def check_voice_dependencies() -> None:
-    try:
-        import nacl.secret  # noqa: F401
-    except ImportError as error:
-        raise RuntimeError(
-            "Brakuje PyNaCl. Zainstaluj zależności poleceniem "
-            f'"{sys.executable}" -m pip install -r requirements.txt'
-        ) from error
-
-    try:
-        import davey  # noqa: F401
-    except ImportError as error:
-        raise RuntimeError(
-            "Brakuje davey. Zainstaluj zależności poleceniem "
-            f'"{sys.executable}" -m pip install -r requirements.txt'
-        ) from error
-
-    import discord.opus
-
-    if sys.platform != "win32" and not discord.opus.is_loaded():
-        opus_library = ctypes.util.find_library("opus")
-        if opus_library is None:
-            raise RuntimeError(
-                "Nie znaleziono biblioteki libopus. Zainstaluj ją np. poleceniem "
-                '"sudo apt install -y libopus0"'
-            )
-        try:
-            discord.opus.load_opus(opus_library)
-            discord.opus.Encoder()
-        except Exception as error:
-            raise RuntimeError(
-                f"Nie udało się załadować biblioteki Opus ({opus_library})."
-            ) from error
-
-    ffmpeg_executable = music.resolve_ffmpeg_executable()
-    if ffmpeg_executable is None:
-        raise RuntimeError(
-            "Brakuje FFmpeg. Zainstaluj zależności poleceniem "
-            f'"{sys.executable}" -m pip install -r requirements.txt'
-        )
 
 
 def update_bot() -> subprocess.CompletedProcess[str]:
@@ -806,7 +762,6 @@ async def on_message(message: discord.Message) -> None:
                     "`!uptime` — wyświetla czas działania bota.",
                 )
             )
-            commands.extend(music.HELP_COMMANDS)
 
         embed = discord.Embed(
             title="Dostępne komendy",
@@ -874,9 +829,6 @@ async def on_message(message: discord.Message) -> None:
         await message.channel.send(
             f"{message.author.mention}, nie masz uprawnień do używania tego bota."
         )
-        return
-
-    if await music.handle_music_command(message, AUTHORIZED_USER_ID):
         return
 
     if message.content.strip() == "!test":
@@ -2361,7 +2313,6 @@ async def discord_available() -> bool:
 async def run_bot() -> None:
     global client, presence_rotation_task
 
-    check_voice_dependencies()
     retry_delay = 10
 
     while True:
@@ -2416,7 +2367,6 @@ async def run_bot() -> None:
                 presence_rotation_task.cancel()
                 presence_rotation_task = None
             try:
-                await music.cleanup()
                 await client.close()
             except Exception:
                 logging.debug("Błąd podczas zamykania klienta.", exc_info=True)
