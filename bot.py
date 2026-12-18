@@ -31,6 +31,7 @@ TEST_CHANNEL_ID = 1551275904280432683
 LOG_CHANNEL_ID = 1555304186231521341
 MESSAGE_LOG_CHANNEL_ID = 1560761928031272960
 WARN_LOG_CHANNEL_ID = 1266784825420025887
+MINECRAFT_NICKNAME_CHANNEL_ID = 1583468768523321347
 WELCOME_TEMPLATE_USER_ID = 557628352828014614
 PROBOT_USER_ID = 282859044593598464
 PROBOT_WELCOME_CHANNEL_ID = 846065271675420737
@@ -714,6 +715,14 @@ async def on_message(message: discord.Message) -> None:
         return
 
     if message.author.bot:
+        return
+
+    if (
+        message.guild is not None
+        and message.channel.id == MINECRAFT_NICKNAME_CHANNEL_ID
+        and isinstance(message.author, discord.Member)
+    ):
+        await tickets.append_minecraft_nickname(message.author, message.content)
         return
 
     if not message.content.startswith("!"):
